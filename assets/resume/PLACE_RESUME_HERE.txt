@@ -1,0 +1,11 @@
+Place your resume PDF in this folder as:
+
+    jaidev-kamboj-resume.pdf
+
+The site's "Download CV" / "Download Resume" buttons link directly to:
+
+    /assets/resume/jaidev-kamboj-resume.pdf
+
+This file is intentionally not included in the repository — add your own
+exported resume PDF here before deploying, then delete this note (or leave
+it; it is not referenced by the site and will not be served by index.html).

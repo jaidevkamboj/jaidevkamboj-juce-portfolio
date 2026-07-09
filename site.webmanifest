@@ -1,0 +1,25 @@
+{
+  "name": "Jaidev Kamboj — Audio Software Engineer",
+  "short_name": "Jaidev Kamboj",
+  "description": "Audio Software Engineer specializing in C++, JUCE Framework, MATLAB, Simulink and DSP. Creator of the C++ JUCE Audio Plugin Development Course.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0a0b0e",
+  "theme_color": "#0a0b0e",
+  "lang": "en-US",
+  "icons": [
+    {
+      "src": "/assets/images/favicon/android-chrome-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/assets/images/favicon/android-chrome-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

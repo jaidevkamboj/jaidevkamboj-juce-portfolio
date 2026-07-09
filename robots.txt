@@ -1,0 +1,20 @@
+# https://jaidevkamboj.github.io/robots.txt
+# Allow all well-behaved crawlers full access.
+
+User-agent: *
+Allow: /
+
+# Explicit allowances for major search engines
+User-agent: Googlebot
+Allow: /
+
+User-agent: Bingbot
+Allow: /
+
+User-agent: Slurp
+Allow: /
+
+User-agent: DuckDuckBot
+Allow: /
+
+Sitemap: https://jaidevkamboj.github.io/sitemap.xml
