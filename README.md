@@ -4,7 +4,8 @@ Personal portfolio website for **Jaidev Kamboj**, an Audio Software Engineer
 specializing in C++, the JUCE Framework, MATLAB/Simulink and Digital Signal
 Processing — and creator of the **C++ JUCE Audio Plugin Development Course**.
 
-Live site: https://jaidevkamboj.github.io/
+ Live Website:
+https://jaidevkamboj.github.io/jaidevkamboj-juce-portfolio/
 
 ---
 
