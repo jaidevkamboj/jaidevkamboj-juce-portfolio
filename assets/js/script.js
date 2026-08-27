@@ -1,301 +1,1019 @@
+```javascript
 /**
  * ============================================================================
  * JAIDEV KAMBOJ — AUDIO SOFTWARE ENGINEER PORTFOLIO
- * script.js — Production JavaScript (vanilla, zero dependencies)
+ * script.js — Production JavaScript
  *
- * Architecture: small, independent modules, each initialised once on
- * DOMContentLoaded. Every module guards its own DOM lookups so the file
- * never throws if a section is removed/edited later — important for a
- * site that's expected to grow (scalable, future-proof structure).
+ * Vanilla JavaScript / Zero Dependencies
+ * Accessible / Defensive / Performance-conscious / Scalable
  * ============================================================================
  */
 
 (() => {
   'use strict';
 
-  /* --------------------------------------------------------------------
-     Utility: run fn once DOM is ready
-  -------------------------------------------------------------------- */
+  /* ==========================================================================
+     GLOBAL UTILITIES
+     ========================================================================== */
+
+  const prefersReducedMotion = window.matchMedia
+    ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    : false;
+
+  const supportsIntersectionObserver =
+    'IntersectionObserver' in window;
+
+  const supportsAbortController =
+    'AbortController' in window;
+
+  /**
+   * Run a function when DOM is ready.
+   */
   function onReady(fn) {
-    if (document.readyState !== 'loading') fn();
-    else document.addEventListener('DOMContentLoaded', fn);
+    if (document.readyState !== 'loading') {
+      fn();
+    } else {
+      document.addEventListener('DOMContentLoaded', fn, {
+        once: true
+      });
+    }
   }
 
-  const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  /**
+   * Safely query one element.
+   */
+  function $(selector, parent = document) {
+    return parent.querySelector(selector);
+  }
 
-  /* --------------------------------------------------------------------
-     Module: Navbar — scroll shadow, mobile drawer, active-link tracking
-  -------------------------------------------------------------------- */
+  /**
+   * Safely query multiple elements.
+   */
+  function $$(selector, parent = document) {
+    return Array.from(parent.querySelectorAll(selector));
+  }
+
+  /**
+   * Safely set an attribute.
+   */
+  function setAttr(element, name, value) {
+    if (element) {
+      element.setAttribute(name, value);
+    }
+  }
+
+  /**
+   * Smooth scroll to an element.
+   */
+  function scrollToElement(element) {
+    if (!element) return;
+
+    element.scrollIntoView({
+      behavior: prefersReducedMotion ? 'auto' : 'smooth',
+      block: 'start'
+    });
+  }
+
+
+  /* ==========================================================================
+     MODULE: NAVBAR
+     ========================================================================== */
+
   function initNavbar() {
-    const navbar = document.getElementById('navbar');
-    const toggle = document.getElementById('navToggle');
-    const links = document.getElementById('navLinks');
+    const navbar = $('#navbar');
+    const toggle = $('#navToggle');
+    const links = $('#navLinks');
+
     if (!navbar) return;
 
-    // Scrolled state (adds background + border once the page scrolls)
-    const onScroll = () => {
-      navbar.classList.toggle('is-scrolled', window.scrollY > 8);
-    };
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
+    /* ------------------------------------------------------------------------
+       Scroll state
+       ------------------------------------------------------------------------ */
 
-    // Mobile menu toggle
+    let ticking = false;
+
+    const updateNavbar = () => {
+      navbar.classList.toggle(
+        'is-scrolled',
+        window.scrollY > 8
+      );
+
+      ticking = false;
+    };
+
+    const onScroll = () => {
+      if (!ticking) {
+        window.requestAnimationFrame(updateNavbar);
+        ticking = true;
+      }
+    };
+
+    updateNavbar();
+
+    window.addEventListener('scroll', onScroll, {
+      passive: true
+    });
+
+
+    /* ------------------------------------------------------------------------
+       Mobile navigation
+       ------------------------------------------------------------------------ */
+
     if (toggle && links) {
+      const closeMenu = () => {
+        links.classList.remove('is-open');
+
+        setAttr(
+          toggle,
+          'aria-expanded',
+          'false'
+        );
+
+        setAttr(
+          toggle,
+          'aria-label',
+          'Open navigation menu'
+        );
+      };
+
+      const openMenu = () => {
+        links.classList.add('is-open');
+
+        setAttr(
+          toggle,
+          'aria-expanded',
+          'true'
+        );
+
+        setAttr(
+          toggle,
+          'aria-label',
+          'Close navigation menu'
+        );
+      };
+
       toggle.addEventListener('click', () => {
-        const isOpen = links.classList.toggle('is-open');
-        toggle.setAttribute('aria-expanded', String(isOpen));
+        const isOpen =
+          links.classList.contains('is-open');
+
+        if (isOpen) {
+          closeMenu();
+        } else {
+          openMenu();
+        }
       });
 
-      // Close the drawer after a link is tapped (mobile UX)
-      links.querySelectorAll('a').forEach((a) => {
-        a.addEventListener('click', () => {
-          links.classList.remove('is-open');
-          toggle.setAttribute('aria-expanded', 'false');
+
+      /* Close menu after navigation */
+
+      $$('a[href]', links).forEach((anchor) => {
+        anchor.addEventListener('click', () => {
+          closeMenu();
         });
       });
 
-      // Close drawer on Escape for keyboard users
-      document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && links.classList.contains('is-open')) {
-          links.classList.remove('is-open');
-          toggle.setAttribute('aria-expanded', 'false');
+
+      /* Close on Escape */
+
+      document.addEventListener('keydown', (event) => {
+        if (
+          event.key === 'Escape' &&
+          links.classList.contains('is-open')
+        ) {
+          closeMenu();
           toggle.focus();
+        }
+      });
+
+
+      /* Close when clicking outside */
+
+      document.addEventListener('click', (event) => {
+        if (!links.classList.contains('is-open')) {
+          return;
+        }
+
+        const target = event.target;
+
+        if (
+          !links.contains(target) &&
+          !toggle.contains(target)
+        ) {
+          closeMenu();
+        }
+      });
+
+
+      /* Close menu when viewport becomes desktop */
+
+      window.addEventListener('resize', () => {
+        if (window.innerWidth > 900) {
+          closeMenu();
         }
       });
     }
 
-    // Active-link highlighting driven by IntersectionObserver
-    const navAnchors = Array.from(document.querySelectorAll('[data-nav]'));
-    const sections = navAnchors
-      .map((a) => document.querySelector(a.getAttribute('href')))
-      .filter(Boolean);
 
-    if (sections.length && 'IntersectionObserver' in window) {
-      const byId = new Map(navAnchors.map((a) => [a.getAttribute('href').slice(1), a]));
+    /* ------------------------------------------------------------------------
+       Active section tracking
+       ------------------------------------------------------------------------ */
+
+    const navAnchors = $$('[data-nav]');
+
+    if (!navAnchors.length) {
+      return;
+    }
+
+    const sectionMap = new Map();
+
+    navAnchors.forEach((anchor) => {
+      const href = anchor.getAttribute('href');
+
+      if (!href || !href.startsWith('#')) {
+        return;
+      }
+
+      const id = href.slice(1);
+      const section = document.getElementById(id);
+
+      if (section) {
+        sectionMap.set(id, {
+          anchor,
+          section
+        });
+      }
+    });
+
+    if (!sectionMap.size) {
+      return;
+    }
+
+
+    const setActiveLink = (id) => {
+      sectionMap.forEach(({ anchor }, sectionId) => {
+        const active = sectionId === id;
+
+        anchor.classList.toggle(
+          'is-active',
+          active
+        );
+
+        if (active) {
+          setAttr(
+            anchor,
+            'aria-current',
+            'page'
+          );
+        } else {
+          anchor.removeAttribute('aria-current');
+        }
+      });
+    };
+
+
+    if (supportsIntersectionObserver) {
       const observer = new IntersectionObserver(
         (entries) => {
-          entries.forEach((entry) => {
-            if (entry.isIntersecting) {
-              navAnchors.forEach((a) => a.classList.remove('is-active'));
-              const link = byId.get(entry.target.id);
-              if (link) link.classList.add('is-active');
-            }
-          });
+          const visibleSections = entries
+            .filter((entry) => entry.isIntersecting)
+            .sort(
+              (a, b) =>
+                b.intersectionRatio -
+                a.intersectionRatio
+            );
+
+          if (visibleSections.length) {
+            setActiveLink(
+              visibleSections[0].target.id
+            );
+          }
         },
-        { rootMargin: '-40% 0px -55% 0px', threshold: 0 }
+        {
+          rootMargin: '-25% 0px -60% 0px',
+          threshold: [0, 0.1, 0.25, 0.5]
+        }
       );
-      sections.forEach((s) => observer.observe(s));
+
+      sectionMap.forEach(({ section }) => {
+        observer.observe(section);
+      });
     }
   }
 
-  /* --------------------------------------------------------------------
-     Module: Scroll reveal — fades/raises .reveal elements into place
-  -------------------------------------------------------------------- */
-  function initScrollReveal() {
-    const items = document.querySelectorAll('.reveal');
-    if (!items.length) return;
 
-    if (prefersReducedMotion || !('IntersectionObserver' in window)) {
-      items.forEach((el) => el.classList.add('is-visible'));
+  /* ==========================================================================
+     MODULE: SCROLL REVEAL
+     ========================================================================== */
+
+  function initScrollReveal() {
+    const items = $$('.reveal');
+
+    if (!items.length) {
       return;
     }
+
+    /* Reduced motion / unsupported browsers */
+
+    if (
+      prefersReducedMotion ||
+      !supportsIntersectionObserver
+    ) {
+      items.forEach((element) => {
+        element.classList.add('is-visible');
+        element.style.transitionDelay = '0s';
+      });
+
+      return;
+    }
+
 
     const observer = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add('is-visible');
-            observer.unobserve(entry.target);
+          if (!entry.isIntersecting) {
+            return;
           }
+
+          entry.target.classList.add('is-visible');
+
+          observer.unobserve(entry.target);
         });
       },
-      { threshold: 0.08, rootMargin: '0px 0px -10% 0px' }
+      {
+        threshold: 0.08,
+        rootMargin: '0px 0px -10% 0px'
+      }
     );
 
-    // Stagger siblings within their own parent (not a global page-wide
-    // index), so items deep in the page don't inherit a huge, unrelated
-    // delay from unrelated earlier sections.
+
+    /* Stagger only within the same parent */
+
     const siblingIndex = new Map();
-    items.forEach((el) => {
-      const parent = el.parentElement;
-      const idx = siblingIndex.get(parent) || 0;
-      siblingIndex.set(parent, idx + 1);
-      el.style.transitionDelay = `${Math.min(idx, 5) * 0.06}s`;
-      observer.observe(el);
-    });
-  }
 
-  /* --------------------------------------------------------------------
-     Module: Back-to-top button
-  -------------------------------------------------------------------- */
-  function initBackToTop() {
-    const btn = document.getElementById('backToTop');
-    if (!btn) return;
+    items.forEach((element) => {
+      const parent = element.parentElement;
 
-    const onScroll = () => btn.classList.toggle('is-visible', window.scrollY > 420);
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-
-    btn.addEventListener('click', () => {
-      window.scrollTo({ top: 0, behavior: prefersReducedMotion ? 'auto' : 'smooth' });
-    });
-  }
-
-  /* --------------------------------------------------------------------
-     Module: FAQ accordion — accessible, single-open, no framework JS
-  -------------------------------------------------------------------- */
-  function initFaqAccordion() {
-    const triggers = document.querySelectorAll('.faq-question');
-    if (!triggers.length) return;
-
-    function setPanelHeight(panel, expanded) {
-      if (expanded) {
-        panel.style.maxHeight = panel.scrollHeight + 'px';
-      } else {
-        panel.style.maxHeight = '0px';
-      }
-    }
-
-    triggers.forEach((trigger) => {
-      const panel = document.getElementById(trigger.getAttribute('aria-controls'));
-      if (!panel) return;
-
-      const isExpanded = trigger.getAttribute('aria-expanded') === 'true';
-      setPanelHeight(panel, isExpanded);
-
-      trigger.addEventListener('click', () => {
-        const nowExpanded = trigger.getAttribute('aria-expanded') !== 'true';
-
-        // Close all other panels (single-open accordion)
-        triggers.forEach((t) => {
-          if (t !== trigger) {
-            t.setAttribute('aria-expanded', 'false');
-            const p = document.getElementById(t.getAttribute('aria-controls'));
-            if (p) setPanelHeight(p, false);
-          }
-        });
-
-        trigger.setAttribute('aria-expanded', String(nowExpanded));
-        setPanelHeight(panel, nowExpanded);
-      });
-    });
-
-    // Recalculate open panel height on resize (font/line-wrap changes)
-    window.addEventListener('resize', () => {
-      const openTrigger = document.querySelector('.faq-question[aria-expanded="true"]');
-      if (!openTrigger) return;
-      const panel = document.getElementById(openTrigger.getAttribute('aria-controls'));
-      if (panel) setPanelHeight(panel, true);
-    });
-  }
-
-  /* --------------------------------------------------------------------
-     Module: Contact form — client-side validation + Formspree submission
-     via fetch, so the user gets inline feedback without leaving the page.
-  -------------------------------------------------------------------- */
-  function initContactForm() {
-    const form = document.getElementById('contactForm');
-    if (!form) return;
-
-    const statusBox = document.getElementById('formStatus');
-    const submitBtn = document.getElementById('submitBtn');
-
-    const fields = [
-      { input: form.querySelector('#name'), group: document.getElementById('nameGroup'), validate: (v) => v.trim().length > 0 },
-      { input: form.querySelector('#email'), group: document.getElementById('emailGroup'), validate: (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()) },
-      { input: form.querySelector('#message'), group: document.getElementById('messageGroup'), validate: (v) => v.trim().length > 0 },
-    ];
-
-    function validateField(field) {
-      const valid = field.validate(field.input.value);
-      field.group.classList.toggle('has-error', !valid);
-      return valid;
-    }
-
-    fields.forEach((field) => {
-      field.input.addEventListener('blur', () => validateField(field));
-      field.input.addEventListener('input', () => {
-        if (field.group.classList.contains('has-error')) validateField(field);
-      });
-    });
-
-    function showStatus(message, type) {
-      statusBox.textContent = message;
-      statusBox.className = `form-status is-visible is-${type}`;
-    }
-
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-
-      // Honeypot check — if filled, silently drop (likely a bot)
-      const honeypot = form.querySelector('#_gotcha');
-      if (honeypot && honeypot.value) return;
-
-      const allValid = fields.map(validateField).every(Boolean);
-      if (!allValid) {
-        showStatus('Please fix the highlighted fields and try again.', 'error');
-        fields.find((f) => f.group.classList.contains('has-error'))?.input.focus();
+      if (!parent) {
+        observer.observe(element);
         return;
       }
 
-      const originalLabel = submitBtn.innerHTML;
-      submitBtn.disabled = true;
-      submitBtn.innerHTML = 'Sending…';
+      const index =
+        siblingIndex.get(parent) || 0;
 
-      try {
-        const response = await fetch(form.action, {
-          method: 'POST',
-          body: new FormData(form),
-          headers: { Accept: 'application/json' },
-        });
+      siblingIndex.set(
+        parent,
+        index + 1
+      );
 
-        if (response.ok) {
-          showStatus("Thanks — your message has been sent. I'll get back to you soon.", 'success');
-          form.reset();
-        } else {
-          showStatus('Something went wrong sending your message. Please email jaidevkamboj4g@gmail.com directly.', 'error');
-        }
-      } catch (err) {
-        showStatus('Network error — please check your connection and try again.', 'error');
-      } finally {
-        submitBtn.disabled = false;
-        submitBtn.innerHTML = originalLabel;
-      }
+      element.style.transitionDelay =
+        `${Math.min(index, 5) * 0.06}s`;
+
+      observer.observe(element);
     });
   }
 
-  /* --------------------------------------------------------------------
-     Module: Footer year — keeps copyright current with zero maintenance
-  -------------------------------------------------------------------- */
-  function initFooterYear() {
-    const el = document.getElementById('yr');
-    if (el) el.textContent = String(new Date().getFullYear());
-  }
 
-  /* --------------------------------------------------------------------
-     Module: Smooth-scroll polyfill fallback for older browsers
-     (modern browsers honour `html { scroll-behavior: smooth }` already;
-     this only kicks in where that CSS property is unsupported)
-  -------------------------------------------------------------------- */
-  function initSmoothScrollFallback() {
-    const supportsCss = 'scrollBehavior' in document.documentElement.style;
-    if (supportsCss || prefersReducedMotion) return;
+  /* ==========================================================================
+     MODULE: BACK TO TOP
+     ========================================================================== */
 
-    document.querySelectorAll('a[href^="#"]').forEach((anchor) => {
-      anchor.addEventListener('click', (e) => {
-        const targetId = anchor.getAttribute('href');
-        if (!targetId || targetId === '#') return;
-        const target = document.querySelector(targetId);
-        if (!target) return;
-        e.preventDefault();
-        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  function initBackToTop() {
+    const button = $('#backToTop');
+
+    if (!button) {
+      return;
+    }
+
+    const updateVisibility = () => {
+      const visible =
+        window.scrollY > 420;
+
+      button.classList.toggle(
+        'is-visible',
+        visible
+      );
+
+      setAttr(
+        button,
+        'aria-hidden',
+        String(!visible)
+      );
+    };
+
+    updateVisibility();
+
+    window.addEventListener(
+      'scroll',
+      updateVisibility,
+      { passive: true }
+    );
+
+
+    button.addEventListener('click', () => {
+      window.scrollTo({
+        top: 0,
+        behavior: prefersReducedMotion
+          ? 'auto'
+          : 'smooth'
       });
     });
   }
 
-  /* --------------------------------------------------------------------
-     Boot
-  -------------------------------------------------------------------- */
+
+  /* ==========================================================================
+     MODULE: FAQ ACCORDION
+     ========================================================================== */
+
+  function initFaqAccordion() {
+    const triggers = $$('.faq-question');
+
+    if (!triggers.length) {
+      return;
+    }
+
+
+    const setPanelHeight = (
+      panel,
+      expanded
+    ) => {
+      if (!panel) return;
+
+      panel.style.maxHeight = expanded
+        ? `${panel.scrollHeight}px`
+        : '0px';
+    };
+
+
+    const closeTrigger = (trigger) => {
+      const panelId =
+        trigger.getAttribute('aria-controls');
+
+      const panel =
+        panelId
+          ? document.getElementById(panelId)
+          : null;
+
+      trigger.setAttribute(
+        'aria-expanded',
+        'false'
+      );
+
+      setPanelHeight(
+        panel,
+        false
+      );
+    };
+
+
+    const openTrigger = (trigger) => {
+      const panelId =
+        trigger.getAttribute('aria-controls');
+
+      const panel =
+        panelId
+          ? document.getElementById(panelId)
+          : null;
+
+      trigger.setAttribute(
+        'aria-expanded',
+        'true'
+      );
+
+      setPanelHeight(
+        panel,
+        true
+      );
+    };
+
+
+    triggers.forEach((trigger) => {
+      const panelId =
+        trigger.getAttribute('aria-controls');
+
+      const panel =
+        panelId
+          ? document.getElementById(panelId)
+          : null;
+
+      if (!panel) {
+        return;
+      }
+
+
+      const initiallyExpanded =
+        trigger.getAttribute(
+          'aria-expanded'
+        ) === 'true';
+
+      setPanelHeight(
+        panel,
+        initiallyExpanded
+      );
+
+
+      trigger.addEventListener(
+        'click',
+        () => {
+          const expanded =
+            trigger.getAttribute(
+              'aria-expanded'
+            ) === 'true';
+
+
+          /* Close every other question */
+
+          triggers.forEach((other) => {
+            if (other !== trigger) {
+              closeTrigger(other);
+            }
+          });
+
+
+          /* Toggle current */
+
+          if (expanded) {
+            closeTrigger(trigger);
+          } else {
+            openTrigger(trigger);
+          }
+        }
+      );
+    });
+
+
+    /* Recalculate open panel */
+
+    let resizeTimer = null;
+
+    window.addEventListener('resize', () => {
+      window.clearTimeout(resizeTimer);
+
+      resizeTimer = window.setTimeout(() => {
+        const openTrigger =
+          $('.faq-question[aria-expanded="true"]');
+
+        if (!openTrigger) {
+          return;
+        }
+
+        const panelId =
+          openTrigger.getAttribute(
+            'aria-controls'
+          );
+
+        const panel =
+          panelId
+            ? document.getElementById(panelId)
+            : null;
+
+        setPanelHeight(
+          panel,
+          true
+        );
+      }, 100);
+    });
+  }
+
+
+  /* ==========================================================================
+     MODULE: CONTACT FORM
+     ========================================================================== */
+
+  function initContactForm() {
+    const form = $('#contactForm');
+
+    if (!form) {
+      return;
+    }
+
+
+    const statusBox = $('#formStatus');
+    const submitButton = $('#submitBtn');
+
+
+    /* ------------------------------------------------------------------------
+       Form fields
+       ------------------------------------------------------------------------ */
+
+    const fields = [
+      {
+        input: $('#name', form),
+        group: $('#nameGroup'),
+        validate: (value) =>
+          value.trim().length > 0
+      },
+      {
+        input: $('#email', form),
+        group: $('#emailGroup'),
+        validate: (value) =>
+          /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(
+            value.trim()
+          )
+      },
+      {
+        input: $('#message', form),
+        group: $('#messageGroup'),
+        validate: (value) =>
+          value.trim().length > 0
+      }
+    ].filter(
+      (field) =>
+        field.input &&
+        field.group
+    );
+
+
+    if (!fields.length) {
+      return;
+    }
+
+
+    /* ------------------------------------------------------------------------
+       Validation
+       ------------------------------------------------------------------------ */
+
+    const validateField = (field) => {
+      const valid =
+        field.validate(
+          field.input.value
+        );
+
+      field.group.classList.toggle(
+        'has-error',
+        !valid
+      );
+
+      setAttr(
+        field.input,
+        'aria-invalid',
+        String(!valid)
+      );
+
+      return valid;
+    };
+
+
+    fields.forEach((field) => {
+      field.input.addEventListener(
+        'blur',
+        () => validateField(field)
+      );
+
+      field.input.addEventListener(
+        'input',
+        () => {
+          if (
+            field.group.classList.contains(
+              'has-error'
+            )
+          ) {
+            validateField(field);
+          }
+        }
+      );
+    });
+
+
+    /* ------------------------------------------------------------------------
+       Status message
+       ------------------------------------------------------------------------ */
+
+    const showStatus = (
+      message,
+      type
+    ) => {
+      if (!statusBox) {
+        return;
+      }
+
+      statusBox.textContent = message;
+
+      statusBox.className =
+        `form-status is-visible is-${type}`;
+
+      setAttr(
+        statusBox,
+        'role',
+        type === 'error'
+          ? 'alert'
+          : 'status'
+      );
+    };
+
+
+    /* ------------------------------------------------------------------------
+       Submit
+       ------------------------------------------------------------------------ */
+
+    form.addEventListener(
+      'submit',
+      async (event) => {
+        event.preventDefault();
+
+
+        /* Honeypot */
+
+        const honeypot =
+          $('#_gotcha', form);
+
+        if (
+          honeypot &&
+          honeypot.value.trim()
+        ) {
+          return;
+        }
+
+
+        /* Validate */
+
+        const invalidField =
+          fields.find(
+            (field) =>
+              !validateField(field)
+          );
+
+        if (invalidField) {
+          showStatus(
+            'Please fix the highlighted fields and try again.',
+            'error'
+          );
+
+          invalidField.input.focus();
+
+          return;
+        }
+
+
+        /* Prevent duplicate submissions */
+
+        if (
+          submitButton &&
+          submitButton.disabled
+        ) {
+          return;
+        }
+
+
+        const originalLabel =
+          submitButton
+            ? submitButton.innerHTML
+            : 'Send Message';
+
+
+        if (submitButton) {
+          submitButton.disabled = true;
+          submitButton.setAttribute(
+            'aria-busy',
+            'true'
+          );
+          submitButton.innerHTML =
+            'Sending…';
+        }
+
+
+        /* Timeout */
+
+        let controller = null;
+        let timeoutId = null;
+
+        if (supportsAbortController) {
+          controller =
+            new AbortController();
+
+          timeoutId =
+            window.setTimeout(
+              () => controller.abort(),
+              15000
+            );
+        }
+
+
+        try {
+          const fetchOptions = {
+            method: 'POST',
+            body: new FormData(form),
+            headers: {
+              Accept: 'application/json'
+            }
+          };
+
+          if (controller) {
+            fetchOptions.signal =
+              controller.signal;
+          }
+
+
+          const response =
+            await fetch(
+              form.action,
+              fetchOptions
+            );
+
+
+          if (response.ok) {
+            showStatus(
+              "Thanks — your message has been sent. I'll get back to you soon.",
+              'success'
+            );
+
+            form.reset();
+
+            fields.forEach(
+              (field) => {
+                field.group.classList.remove(
+                  'has-error'
+                );
+
+                field.input.setAttribute(
+                  'aria-invalid',
+                  'false'
+                );
+              }
+            );
+          } else {
+            showStatus(
+              'Something went wrong sending your message. Please email jaidevkamboj4g@gmail.com directly.',
+              'error'
+            );
+          }
+        } catch (error) {
+          if (
+            error &&
+            error.name === 'AbortError'
+          ) {
+            showStatus(
+              'The request timed out. Please check your connection and try again.',
+              'error'
+            );
+          } else {
+            showStatus(
+              'Network error — please check your connection and try again.',
+              'error'
+            );
+          }
+        } finally {
+          if (timeoutId) {
+            window.clearTimeout(
+              timeoutId
+            );
+          }
+
+          if (submitButton) {
+            submitButton.disabled = false;
+
+            submitButton.removeAttribute(
+              'aria-busy'
+            );
+
+            submitButton.innerHTML =
+              originalLabel;
+          }
+        }
+      }
+    );
+  }
+
+
+  /* ==========================================================================
+     MODULE: FOOTER YEAR
+     ========================================================================== */
+
+  function initFooterYear() {
+    const yearElement = $('#yr');
+
+    if (!yearElement) {
+      return;
+    }
+
+    yearElement.textContent =
+      String(new Date().getFullYear());
+  }
+
+
+  /* ==========================================================================
+     MODULE: SMOOTH SCROLL
+     ========================================================================== */
+
+  function initSmoothScroll() {
+    const supportsCssSmoothScroll =
+      'scrollBehavior' in
+      document.documentElement.style;
+
+    if (supportsCssSmoothScroll) {
+      return;
+    }
+
+
+    $$('a[href^="#"]').forEach(
+      (anchor) => {
+        anchor.addEventListener(
+          'click',
+          (event) => {
+            const targetId =
+              anchor.getAttribute(
+                'href'
+              );
+
+            if (
+              !targetId ||
+              targetId === '#'
+            ) {
+              return;
+            }
+
+
+            let target = null;
+
+            try {
+              target =
+                document.querySelector(
+                  targetId
+                );
+            } catch {
+              return;
+            }
+
+
+            if (!target) {
+              return;
+            }
+
+
+            event.preventDefault();
+
+            target.scrollIntoView();
+          }
+        );
+      }
+    );
+  }
+
+
+  /* ==========================================================================
+     MODULE: EXTERNAL LINKS
+     ========================================================================== */
+
+  function initExternalLinks() {
+    $$('a[href^="http"]').forEach(
+      (anchor) => {
+        try {
+          const url =
+            new URL(
+              anchor.href,
+              window.location.href
+            );
+
+          if (
+            url.origin !==
+            window.location.origin
+          ) {
+            anchor.setAttribute(
+              'rel',
+              anchor.getAttribute('rel')
+                ? `${anchor.getAttribute('rel')} noopener noreferrer`
+                : 'noopener noreferrer'
+            );
+          }
+        } catch {
+          /* Ignore malformed URLs */
+        }
+      }
+    );
+  }
+
+
+  /* ==========================================================================
+     MODULE: PAGE VISIBILITY
+     ========================================================================== */
+
+  function initPageVisibility() {
+    document.addEventListener(
+      'visibilitychange',
+      () => {
+        if (
+          document.visibilityState ===
+          'hidden'
+        ) {
+          document.documentElement
+            .classList.add(
+              'page-hidden'
+            );
+        } else {
+          document.documentElement
+            .classList.remove(
+              'page-hidden'
+            );
+        }
+      }
+    );
+  }
+
+
+  /* ==========================================================================
+     BOOT
+     ========================================================================== */
+
   onReady(() => {
     initNavbar();
     initScrollReveal();
@@ -303,6 +1021,10 @@
     initFaqAccordion();
     initContactForm();
     initFooterYear();
-    initSmoothScrollFallback();
+    initSmoothScroll();
+    initExternalLinks();
+    initPageVisibility();
   });
+
 })();
+```
